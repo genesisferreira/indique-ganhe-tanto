@@ -222,6 +222,25 @@ export function selectFirstInvoice(
   return accepted[0] ?? null
 }
 
+/** 3.1F-J20: códigos fechados de falha do worker de comissão fixa (sem valores/PII). */
+export type FixedCommissionFailureCode =
+  | "rpc_error"
+  | "rpc_rejected"
+  | "invalid_referral"
+  | "not_found"
+  | "unexpected_response"
+
+/** null = sucesso ou não aplicável (ok:true). Qualquer outra coisa é falha auditável. */
+export function classifyFixedCommissionAccrual(data: unknown, error: unknown): FixedCommissionFailureCode | null {
+  if (error) return "rpc_error"
+  if (!data || typeof data !== "object" || Array.isArray(data)) return "unexpected_response"
+  const r = data as { ok?: unknown; code?: unknown }
+  if (r.ok === true) return null
+  if (r.ok !== false) return "unexpected_response"
+  if (r.code === "invalid_referral" || r.code === "not_found") return r.code
+  return "rpc_rejected"
+}
+
 export function fixedCommissionMayAccrue(input: {
   origin: "indicator" | "employee" | "partner" | "other"
   activeContract: boolean

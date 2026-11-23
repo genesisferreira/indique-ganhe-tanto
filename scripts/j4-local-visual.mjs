@@ -135,9 +135,9 @@ try {
   for (const [w, h] of VPS) {
     await open("AM", "/admin/remuneracao/regras", w, h, [], 3000)
     const t = await mainText()
-    check(`regras ${w}: 3 avisos de rascunho`, /Configuração em rascunho/.test(t) && /Nenhuma regra financeira está ativa/.test(t) && /Nenhuma comissão será calculada nesta etapa/.test(t), t.slice(0, 300))
+    check(`regras ${w}: avisos do estado real (sem regra ativa no lab)`, /Nenhuma regra de comissão ativa|Não foi possível consultar o estado da comissão/.test(t) && !/Nenhuma regra financeira está ativa/.test(t), t.slice(0, 300))
     check(`regras ${w}: versões, incompleto, primeira fatura não ativável, arquivada`, /v2 · Rascunho/.test(t) && /Rascunho incompleto/.test(t) && /Não ativável/.test(t) && /Arquivada/.test(t) && /R\$\s?33,00/.test(t) && /1,5%/.test(t), t.slice(0, 900))
-    check(`regras ${w}: Ativar visível e desabilitado com motivo`, /Aguardando validação da integração financeira/.test(t) && (await dom(`[...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === 'Ativar').every((b) => b.disabled) && [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Ativar')`)) === true)
+    check(`regras ${w}: Ativar visível e desabilitado com motivo`, /Aprove a regra antes de ativar|Ativação disponível somente para regra aprovada/.test(t) && (await dom(`[...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === 'Ativar').every((b) => b.disabled) && [...document.querySelectorAll('button')].some((b) => b.innerText.trim() === 'Ativar')`)) === true)
     await capture("j4-regras", w, h)
   }
   await open("AF", "/admin/remuneracao/regras", 1366, 768, [], 3000)
@@ -182,7 +182,7 @@ try {
     await open("AF", `/admin/remuneracao/funcionarios?funcionario=${E.FA}`, w, h, [], 3000)
     const t = await mainText()
     check(`funcionarios ${w}: setor/função/status e componentes`, /Lab Funcionário/.test(t) && /Técnico de Rua/.test(t) && /Ativo/.test(t) && /R\$\s?2\.500,00/.test(t) && /Oculto do funcionário/.test(t) && /Não configurado/.test(t) && /v2 · Rascunho/.test(t), t.slice(0, 900))
-    check(`funcionarios ${w}: avisos e Ativar desabilitado`, /Configuração em rascunho/.test(t) && /Aguardando validação da integração financeira/.test(t))
+    check(`funcionarios ${w}: avisos e Ativar desabilitado`, /Situação da comissão|Nenhuma regra de comissão ativa|Não foi possível consultar o estado da comissão/.test(t) && /não há ativação separada/.test(t))
     await capture("j4-funcionarios", w, h)
   }
   await clickText("Histórico (2)"); await sleep(300); await clickText("Comparar versões"); await sleep(300)

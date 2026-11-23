@@ -63,12 +63,8 @@ export const SECTOR_ROLE: Record<string, ConfigurableRole> = {
   external_sales: "external_sales_originator",
 }
 
-export const DRAFT_BANNERS = [
-  "Configuração em rascunho",
-  "Nenhuma regra financeira está ativa",
-  "Nenhuma comissão será calculada nesta etapa",
-] as const
-export const ACTIVATE_DISABLED_REASON = "Aguardando validação da integração financeira"
+/** 3.1F-J20: avisos fixos removidos; o estado vem do banco (lib/commission-operational). */
+export const ACTIVATE_DISABLED_REASON = "Ativação disponível somente para regra aprovada"
 export const FIRST_INVOICE_NOT_ACTIVATABLE =
   "Bloqueada: pagamento integral e ordem não comprovados."
 export const PERCENTAGE_BASE_UNPROVEN =

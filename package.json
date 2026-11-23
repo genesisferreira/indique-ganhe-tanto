@@ -39,7 +39,9 @@
     "test:j7-fixed": "node --import ./scripts/local-pg-collections-lab/alias-register.mjs --experimental-strip-types --test lib/commission-activation/j6-architecture.test.ts lib/commission-activation/j7-architecture.test.ts lib/compensation-config/j4-architecture.test.ts lib/payroll-competence/j5-architecture.test.ts lib/admin-legacy/k1-architecture.test.ts",
     "test:j7-fixed-pg": "node scripts/j7-fixed-commission-lab.mjs",
     "test:j9-partner": "node --import ./scripts/local-pg-collections-lab/alias-register.mjs --experimental-strip-types --test lib/partner-merchants/domain.test.ts lib/partner-merchants/j9-architecture.test.ts",
-    "test:j9-partner-pg": "node scripts/j9-partner-merchant-lab.mjs"
+    "test:j9-partner-pg": "node scripts/j9-partner-merchant-lab.mjs",
+    "test:j20-commission": "node --import ./scripts/local-pg-collections-lab/alias-register.mjs --experimental-strip-types --test lib/commission-operational/j20-commission.test.ts",
+    "test:j20-commission-pg": "node scripts/j20-commission-readiness-lab.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",

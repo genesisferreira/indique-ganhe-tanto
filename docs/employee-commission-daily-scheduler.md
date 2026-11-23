@@ -1,17 +1,55 @@
-# Reconciliação diária de comissão — DESLIGADA
+# Comissão fixa de funcionários — worker diário LIGADO
 
-Sprint 3.1F-J7. Comissão fixa pode ser ativada com evidência persistida de fatura gerada. O reconciliador existe e é retomável, mas **não há agendamento**.
+Atualizado na sprint 3.1F-J20. Substitui o texto da J7 ("DESLIGADA"), que ficou desatualizado
+quando o ciclo diário da integração passou a avaliar a primeira fatura automaticamente.
 
-- Nenhuma Vercel Cron nova.
-- Nenhum `pg_cron`, worker pago ou serviço adicional.
-- Execução atual: botão administrativo **Reconciliar comissões** (Admin Master / Admin Financeiro).
-- `DAILY_SCHEDULER=DISABLED`.
+## Como funciona hoje
 
-## Como ligar no servidor próprio (quando existir)
+- **Agendamento:** Vercel Cron `/api/cron/brbyte-sync` com schedule `15 12 * * *` (UTC) =
+  **09:15 no horário de Brasília (UTC-3)**, uma vez por dia. O endpoint exige
+  `Authorization: Bearer CRON_SECRET` (comparação em tempo constante) e devolve 401 sem ele.
+- **Gatilho:** `first_valid_invoice_generated` — a primeira fatura válida gerada no ERP.
+  **Pagamento não é exigido.** Fatura excluída/cancelada não é válida.
+- **Valor:** o da regra fixa ativa do papel (ex.: Vendedor Externo R$ 50,00). Nunca vem do valor da fatura.
+- **Caminho:** `runBrbyteLifecycleSync` → `checkBrbyteFirstInvoiceFromReferral` →
+  `accrueFixedCommission` → RPC `cron_accrue_fixed_commission` (somente o papel interno do servidor).
+- **Reconciliação manual continua:** botão **Reconciliar comissões** (Admin Master / Admin Financeiro)
+  chama `admin_reconcile_employee_commissions`. Não chama ERP.
 
-1. Confirmar que as modalidades de comissão passaram no GATE 1 (ordem da primeira fatura e/ou pagamento integral, conforme o método).
-2. No servidor da empresa, criar uma consulta diária (cron do SO, systemd timer ou equivalente **já existente** — não contratar serviço novo).
-3. Autenticar como administrador financeiro da sessão interna e chamar a RPC `admin_reconcile_employee_commissions` **uma vez** por ciclo, com `limit` baixo (ex.: 50) e a mesma `idempotencyKey` só para retomar o mesmo ciclo.
-4. Não configurar `/api/cron/*` na Vercel para esta rotina.
-5. Se a RPC devolver `reconcile_in_progress`, não disparar outra: esperar o ciclo atual terminar ou retomar o mesmo `runId`.
-6. Falha do ERP (quando existir no futuro) não deve alterar oportunidade nem competência; nesta entrega o reconciliador **não chama ERP**.
+## Garantias (J20)
+
+1. **Um lock só** para cron e reconciliação manual: `pg_advisory_xact_lock` com a chave
+   `igt.commission.opportunity:<oportunidade>` (função `commission_j20_lock_opportunity`).
+   Os dois caminhos serializam na mesma oportunidade.
+2. **No máximo uma comissão por oportunidade + funcionário + papel + gatilho**, independentemente
+   da regra: índice único `employee_commission_entitlements_one_per_trigger_uidx` (sem `rule_id`).
+   Segunda fatura, replay e concorrência não criam nova comissão.
+3. **Snapshot da regra** gravado no direito (`rule_snapshot`: id, versão, método, gatilho, valor,
+   papel, moeda, vigência). Desativar/alterar uma regra nunca reescreve direitos existentes.
+4. **Uma regra ativa por papel/escopo/período:** `admin_activate_commission_rule` recusa com
+   `active_rule_overlap` e o trigger `trg_employee_commission_rules_active_no_overlap` bloqueia
+   qualquer escrita que crie sobreposição.
+5. **Regra desativada não é usada** em novas oportunidades (`rule_inactive`). Desativação só por
+   Admin Master via `admin_deactivate_commission_rule` (motivo ≥ 20 caracteres, idempotente, auditada
+   como `commission_rule_deactivated`; histórico preservado, sem exclusão).
+6. **Falhas auditadas sem PII nem valores:** o worker registra apenas oportunidade, origem e código
+   (`rpc_error`, `rpc_rejected`, `invalid_referral`, `not_found`, `unexpected_response`) na tabela
+   append-only `employee_commission_accrual_failures` via `cron_record_fixed_commission_failure`
+   (somente o papel interno do servidor). O total dos últimos 7 dias aparece nos avisos de Remuneração.
+7. **Perfil individual de remuneração não participa da elegibilidade** da comissão fixa.
+8. Comissão de funcionário **não cria reward nem movimenta carteira** de indicador; nenhum pagamento,
+   PIX ou split é executado por este fluxo.
+
+## Avisos em Remuneração
+
+`admin_commission_operational_state()` (somente administradores) alimenta os avisos de
+`/admin/remuneracao/regras` e `/admin/remuneracao/funcionarios`: regras ativas por papel,
+"Comissão fixa operacional", "Gatilho: primeira fatura válida gerada", rascunhos/aprovadas,
+sobreposição, falhas recentes e "Perfil individual de remuneração não configurado" quando aplicável.
+
+## Se o worker parar
+
+- Sem `CRON_SECRET` ou com `BRBYTE_AUTO_CHECK_FIRST_INVOICE` desligado, os avisos mostram
+  "Worker desativado" e a comissão depende da reconciliação manual.
+- Sem execução nas últimas 36 h, os avisos mostram "Integração sem evidência recente do worker".
+- Em ambos os casos, use **Reconciliar comissões**; o lock unificado impede duplicidade.

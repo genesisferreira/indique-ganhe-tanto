@@ -25,6 +25,7 @@ import { PAYROLL_ENDPOINT, postPayroll } from "@/lib/payroll-competence/client"
 import { newIdempotencyKey as newPayrollKey } from "@/lib/payroll-competence/contract"
 import { formatDate, formatMoney } from "@/lib/employee-portal/format"
 import { ActivateDisabled, VersionPill, checkboxClass, selectClass } from "@/components/compensation-config/ui"
+import { PROFILE_ACTIVATE_REASON } from "@/lib/commission-operational/contract"
 
 type Component = "salary" | "meal" | "transport" | "fuel"
 type FormValues = {
@@ -263,7 +264,7 @@ export function EmployeeCompensationConfigurator({ employees, detail, today }: {
               ) : null}
               {draft ? <Button type="button" size="sm" onClick={() => setApproveOpen((s) => !s)}>Aprovar versão</Button> : null}
               {current ? <Button type="button" size="sm" variant="ghost" onClick={() => setArchiveOpen((s) => !s)}>Desativar configuração</Button> : null}
-              <ActivateDisabled id="profile" />
+              <ActivateDisabled id="profile" reason={PROFILE_ACTIVATE_REASON} />
             </div>
             {dismissed ? <p className="text-xs text-muted-foreground">Funcionário desligado: somente consulta do histórico.</p> : null}
             {approveOpen && draft ? (

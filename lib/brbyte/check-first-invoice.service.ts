@@ -9,9 +9,11 @@ import {
 } from "@/lib/brbyte/check-first-invoice-response"
 import {
   buildIndicatorFirstInvoiceCreditKey,
+  classifyFixedCommissionAccrual,
   INDICATOR_CREDIT_KEY_TYPE,
   indicatorRuleVersion,
   shouldAlertFirstAutomaticReward,
+  type FixedCommissionFailureCode,
 } from "@/lib/brbyte/controllr-automation-rules"
 import { canAutoCreditFirstInvoiceReward } from "@/lib/brbyte/first-invoice-auto-credit-gate"
 import { validateFirstInvoiceRewardGuards } from "@/lib/brbyte/first-invoice-reward-guards"
@@ -312,13 +314,27 @@ async function hasExistingFirstInvoiceReward(
   return Boolean(txs && txs.length > 0)
 }
 
+/**
+ * 3.1F-J20: comissão fixa idempotente (lock único no banco). Falha não credita nada
+ * (fail-closed) e é auditada só com código — sem valores, sem PII, sem payload.
+ */
 async function accrueFixedCommission(referralId: string): Promise<void> {
+  const db = getDb() as unknown as {
+    rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }>
+  }
+  let code: FixedCommissionFailureCode | null
   try {
-    await (getDb() as unknown as {
-      rpc: (fn: string, args: { p_referral_id: string }) => PromiseLike<unknown>
-    }).rpc("cron_accrue_fixed_commission", { p_referral_id: referralId })
+    const { data, error } = await db.rpc("cron_accrue_fixed_commission", { p_referral_id: referralId })
+    code = classifyFixedCommissionAccrual(data, error)
   } catch {
-    return
+    code = "rpc_error"
+  }
+  if (!code) return
+  console.warn("[commission:fixed-accrual]", { step: "failed", code })
+  try {
+    await db.rpc("cron_record_fixed_commission_failure", { p_referral_id: referralId, p_code: code })
+  } catch {
+    console.warn("[commission:fixed-accrual]", { step: "failure_not_recorded", code })
   }
 }
 
