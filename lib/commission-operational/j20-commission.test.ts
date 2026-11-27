@@ -8,8 +8,8 @@ import {
   toCommissionOperationalState,
   ruleActivateReason,
   type CommissionOperationalState,
-} from "./contract.ts"
-import { classifyFixedCommissionAccrual } from "../brbyte/controllr-automation-rules.ts"
+} from "@/lib/commission-operational/contract"
+import { classifyFixedCommissionAccrual } from "@/lib/brbyte/controllr-automation-rules"
 
 const root = process.cwd()
 const read = (rel: string) => readFileSync(join(root, rel), "utf8")

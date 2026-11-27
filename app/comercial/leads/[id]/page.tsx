@@ -55,6 +55,8 @@ import { ReferralInterestedFields } from "@/components/referral/referral-interes
 import { ReferralRegistrationAcknowledgements } from "@/components/referral/referral-registration-acknowledgements"
 import { getReferralContractTypeLabel } from "@/lib/referral-contract-type"
 import { isPublicPreRegistrationReferral } from "@/lib/referral-reward-eligibility"
+import { isEmployeeOrigin, isPartnerOrigin, originatorFieldLabel } from "@/lib/opportunity-originator/contract"
+import { OpportunityOriginatorValue } from "@/components/opportunity/opportunity-originator-value"
 import {
   getPreferredContactPeriodLabel,
   getPreferredInstallationPeriodLabel,
@@ -694,8 +696,22 @@ export default function DetalheLeadPage({
           </div>
           )}
 
-          {/* Indicador */}
-          {!isPublicPreReg ? (
+          {/* 3.1F-J20R: originador(a) de funcionário/parceiro vem da atribuição, não do indicador. */}
+          {!isPublicPreReg && (isEmployeeOrigin(indicacao) || isPartnerOrigin(indicacao)) ? (
+          <div className="rounded-xl border bg-card p-6">
+            <h2 className="text-lg font-semibold text-foreground mb-4">
+              {originatorFieldLabel(indicacao)}
+            </h2>
+            <p className="font-medium text-foreground">
+              <OpportunityOriginatorValue
+                referralId={lead.indicacaoId}
+                originKind={indicacao.originKind}
+                acquisitionKind={indicacao.acquisitionKind}
+                source={indicacao.source}
+              />
+            </p>
+          </div>
+          ) : !isPublicPreReg ? (
           <div className="rounded-xl border bg-card p-6">
             <h2 className="text-lg font-semibold text-foreground mb-4">
               Indicado por

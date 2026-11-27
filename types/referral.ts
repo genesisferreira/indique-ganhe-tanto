@@ -91,6 +91,11 @@ export interface Indicacao {
   source?: string
   originGroup?: string
   acquisitionKind?: string
+  /** referrals.origin_kind (employee | partner_merchant | indicator | ...). */
+  originKind?: string
+  /** 3.1F-J20R: originador(a) de funcionário/parceiro (tabelas de atribuição). */
+  originador?: { nome: string; tipo: "employee" | "partner"; papel?: string | null } | null
+  originadorStatus?: "ok" | "missing" | "unavailable" | null
   /**
    * Ator original que criou a referral (cadastro assistido).
    * Distinto do indicador beneficiário e do comercial responsável atual.

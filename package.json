@@ -41,7 +41,9 @@
     "test:j9-partner": "node --import ./scripts/local-pg-collections-lab/alias-register.mjs --experimental-strip-types --test lib/partner-merchants/domain.test.ts lib/partner-merchants/j9-architecture.test.ts",
     "test:j9-partner-pg": "node scripts/j9-partner-merchant-lab.mjs",
     "test:j20-commission": "node --import ./scripts/local-pg-collections-lab/alias-register.mjs --experimental-strip-types --test lib/commission-operational/j20-commission.test.ts",
-    "test:j20-commission-pg": "node scripts/j20-commission-readiness-lab.mjs"
+    "test:j20-commission-pg": "node scripts/j20-commission-readiness-lab.mjs",
+    "test:j20r-originator": "node --import ./scripts/local-pg-collections-lab/alias-register.mjs --experimental-strip-types --test lib/opportunity-originator/j20r-originator.test.ts",
+    "test:j20r-originator-pg": "node scripts/j20r-originator-integrity-lab.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
