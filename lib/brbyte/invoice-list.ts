@@ -592,6 +592,7 @@ async function postOfficialList(input: {
   where: unknown[]
   start: number
   sortField: "contract_number" | "invoice_pk"
+  dir?: "ASC" | "DESC"
 }): Promise<{
   ok: boolean
   rows: Record<string, unknown>[]
@@ -605,7 +606,7 @@ async function postOfficialList(input: {
     start: String(input.start),
     limit: String(OFFICIAL_PAGE_SIZE),
     sort: input.sortField,
-    dir: "ASC",
+    dir: input.dir ?? "ASC",
   })
   const transport = classifyTransport({
     httpStatus: result.status,
@@ -734,27 +735,51 @@ export async function readInvoiceListAuditPage(input: {
   config: BrbyteCreateInterestConfig
   cookie: string
   where: unknown[]
+  dir?: "ASC" | "DESC"
+  maxPages?: number
+  path?: string
+  sortField?: "contract_number" | "invoice_pk"
 }): Promise<{
   httpStatus: number | null
   ok: boolean
   success: boolean | null
   total: number | null
   rows: Record<string, unknown>[]
+  pagesRead: number
+  truncated: boolean
 }> {
-  const page = await postOfficialList({
-    config: input.config,
-    cookie: input.cookie,
-    path: BRBYTE_API_PATHS.invoiceList,
-    where: input.where,
-    start: 0,
-    sortField: "invoice_pk",
-  })
-  const success = page.ok ? true : null
+  const maxPages = Math.min(8, Math.max(1, input.maxPages ?? 1))
+  const rows: Record<string, unknown>[] = []
+  let total: number | null = null
+  let httpStatus: number | null = null
+  let ok = false
+  let pagesRead = 0
+  for (let pageIndex = 0; pageIndex < maxPages; pageIndex += 1) {
+    const page = await postOfficialList({
+      config: input.config,
+      cookie: input.cookie,
+      path: input.path ?? BRBYTE_API_PATHS.invoiceList,
+      where: input.where,
+      start: pageIndex * OFFICIAL_PAGE_SIZE,
+      sortField: input.sortField ?? "invoice_pk",
+      dir: input.dir ?? "ASC",
+    })
+    pagesRead += 1
+    httpStatus = page.httpStatus
+    ok = page.ok
+    if (!page.ok) break
+    total = page.total
+    rows.push(...page.rows)
+    if (page.rows.length < OFFICIAL_PAGE_SIZE) break
+    if (total != null && rows.length >= total) break
+  }
   return {
-    httpStatus: page.httpStatus,
-    ok: page.ok,
-    success,
-    total: page.total,
-    rows: page.rows,
+    httpStatus,
+    ok,
+    success: ok ? true : null,
+    total,
+    rows,
+    pagesRead,
+    truncated: total != null && rows.length < total,
   }
 }
