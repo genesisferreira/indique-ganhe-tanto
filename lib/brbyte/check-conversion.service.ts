@@ -6,6 +6,7 @@ import {
   lookupClientInterestByInterestPk,
   resolveListInterestErrorMessage,
 } from "@/lib/brbyte/check-conversion-response"
+import { decideConversionAssociation } from "@/lib/brbyte/conversion-association"
 import { brbyteAdminLogin } from "@/lib/brbyte/admin-http"
 import {
   getBrbyteCreateInterestConfig,
@@ -43,6 +44,7 @@ type ReferralCheckConversionRow = {
   brbyte_id_interessado: string | null
   brbyte_client_pk: string | null
   brbyte_sync_status: string | null
+  referred_document: string | null
 }
 
 type BrbyteLooseDb = {
@@ -169,7 +171,8 @@ async function loadReferralForCheckConversion(
       won_at,
       brbyte_id_interessado,
       brbyte_client_pk,
-      brbyte_sync_status
+      brbyte_sync_status,
+      referred_document
     `
     )
     .eq("id", referralId)
@@ -705,9 +708,65 @@ export async function checkBrbyteInterestConversionFromReferral(input: {
     }
   }
 
-  const resolution =
-    lookup.resolution ?? extractListInterestResolution(lookup.payload)
+  const association = decideConversionAssociation({
+    expectedInterestPk: interestPk!,
+    referralDocument: row.referred_document,
+    rows: lookup.rows,
+  })
   const nowIso = new Date().toISOString()
+
+  if (!association.ok) {
+    await logBrbyteReferralHistory({
+      referralId,
+      phase: CHECK_CONVERSION_PHASE,
+      oldStatus,
+      newStatus: oldStatus,
+      endpoint: BRBYTE_API_PATHS.listClientInterest,
+      httpStatus: lookup.httpStatus,
+      message: "Conversão não associada.",
+      payload: {
+        code: association.code,
+        expected_interest_pk: interestPk,
+        interest_pk: association.interestPk,
+        client_pk: association.clientPk,
+        document_verdict: association.documentVerdict,
+      },
+      createdBy: input.actorUserId ?? null,
+    })
+    await finishSyncRun(syncRunId, {
+      status: "ok",
+      phase: CHECK_CONVERSION_PHASE,
+      api_reachable: true,
+      processed: 1,
+      skipped_records: 1,
+      errors_count: 0,
+      duration_ms: Date.now() - started,
+      meta: syncRunAuditMeta({
+        referralId,
+        endpoint: BRBYTE_API_PATHS.listClientInterest,
+        httpStatus: lookup.httpStatus,
+        success: false,
+        converted: false,
+        error: association.code,
+      }),
+    })
+    return {
+      ok: true,
+      converted: false,
+      referralId,
+      syncRunId,
+      brbyteClientPk: row.brbyte_client_pk,
+      brbyteIdInteressado: interestPk,
+      message: "Conversão não associada: vínculo do interessado inconclusivo.",
+      durationMs: Date.now() - started,
+    }
+  }
+
+  const resolution = {
+    ...extractListInterestResolution(lookup.payload),
+    clientPk: association.clientPk,
+    interestPk: association.interestPk,
+  }
 
   if (!resolution.clientPk) {
     await persistReferralCheckPending(referralId, {
@@ -757,10 +816,71 @@ export async function checkBrbyteInterestConversionFromReferral(input: {
     }
   }
 
+  const reused = await (getDb() as unknown as {
+    from: (table: string) => {
+      select: (columns: string) => {
+        eq: (column: string, value: string) => {
+          neq: (column: string, value: string) => {
+            limit: (count: number) => Promise<{ data: { id: string }[] | null }>
+          }
+        }
+      }
+    }
+  })
+    .from("referrals")
+    .select("id")
+    .eq("brbyte_client_pk", resolution.clientPk!)
+    .neq("id", referralId)
+    .limit(1)
+  if (reused.data && reused.data.length > 0) {
+    await logBrbyteReferralHistory({
+      referralId,
+      phase: CHECK_CONVERSION_PHASE,
+      oldStatus,
+      newStatus: oldStatus,
+      endpoint: BRBYTE_API_PATHS.listClientInterest,
+      httpStatus: lookup.httpStatus,
+      message: "Conversão não associada.",
+      payload: { code: "client_reused", client_pk: resolution.clientPk, interest_pk: interestPk },
+      createdBy: input.actorUserId ?? null,
+    })
+    await finishSyncRun(syncRunId, {
+      status: "ok",
+      phase: CHECK_CONVERSION_PHASE,
+      api_reachable: true,
+      processed: 1,
+      skipped_records: 1,
+      errors_count: 0,
+      duration_ms: Date.now() - started,
+      meta: syncRunAuditMeta({
+        referralId,
+        endpoint: BRBYTE_API_PATHS.listClientInterest,
+        httpStatus: lookup.httpStatus,
+        success: false,
+        converted: false,
+        error: "client_reused",
+      }),
+    })
+    return {
+      ok: true,
+      converted: false,
+      referralId,
+      syncRunId,
+      brbyteClientPk: row.brbyte_client_pk,
+      brbyteIdInteressado: interestPk,
+      message: "Conversão não associada: cliente já vinculado a outra indicação.",
+      durationMs: Date.now() - started,
+    }
+  }
+
   const persisted = await persistReferralConversionFromCheck(referralId, {
-    clientPk: resolution.clientPk,
-    resolution,
-    payload,
+    clientPk: association.clientPk!,
+    resolution: { ...resolution, rawResult: null },
+    payload: {
+      interest_pk: association.interestPk,
+      client_pk: association.clientPk,
+      document_verdict: association.documentVerdict,
+    },
     syncRunId,
     httpStatus: lookup.httpStatus,
     syncedAtIso: nowIso,

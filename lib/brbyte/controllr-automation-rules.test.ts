@@ -57,7 +57,7 @@ describe("filtro oficial", () => {
 })
 
 describe("contrato", () => {
-  it("aceita somente status 0 não excluído do cliente", () => {
+  it("aceita somente contrato ativado e não excluído do cliente", () => {
     const found = selectActiveContract(
       [{ client_pk: 10, contract_pk: 20, contract_status: ACTIVE_CONTRACT_STATUS, contract_deleted: false }],
       client
@@ -65,17 +65,24 @@ describe("contrato", () => {
     assert.equal(found.status, "found")
   })
 
-  it("exclui contrato removido e status diferente de zero", () => {
+  it("exclui contrato removido, desativado ou cancelado", () => {
     assert.equal(
       selectActiveContract(
-        [{ client_pk: 10, contract_pk: 20, contract_status: 0, contract_deleted: true }],
+        [{ client_pk: 10, contract_pk: 20, contract_status: 1, contract_deleted: true }],
         client
       ).status,
       "none"
     )
     assert.equal(
       selectActiveContract(
-        [{ client_pk: 10, contract_pk: 20, contract_status: 1, contract_deleted: false }],
+        [{ client_pk: 10, contract_pk: 20, contract_status: 0, contract_deleted: false }],
+        client
+      ).status,
+      "none"
+    )
+    assert.equal(
+      selectActiveContract(
+        [{ client_pk: 10, contract_pk: 20, contract_status: 5, contract_deleted: false }],
         client
       ).status,
       "none"
@@ -86,8 +93,8 @@ describe("contrato", () => {
     assert.equal(
       selectActiveContract(
         [
-          { client_pk: 10, contract_pk: 20, contract_status: 0, contract_deleted: false },
-          { client_pk: 10, contract_pk: 21, contract_status: 0, contract_deleted: false },
+          { client_pk: 10, contract_pk: 20, contract_status: 1, contract_deleted: false },
+          { client_pk: 10, contract_pk: 21, contract_status: 1, contract_deleted: false },
         ],
         client
       ).status,

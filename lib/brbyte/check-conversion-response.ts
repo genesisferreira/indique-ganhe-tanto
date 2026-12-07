@@ -3,6 +3,7 @@ import "server-only"
 import { brbyteAdminPostForm } from "@/lib/brbyte/admin-http"
 import type { BrbyteCreateInterestConfig } from "@/lib/brbyte/config"
 import { summarizeCreateInterestResponseBody } from "@/lib/brbyte/create-interest-response"
+import { collectResultRows } from "@/lib/brbyte/contract-owner-audit"
 import { BRBYTE_API_PATHS } from "@/types/brbyte"
 
 const RESPONSE_LOG_TAG = "[brbyte:check-conversion:response-body]"
@@ -155,44 +156,34 @@ export async function lookupClientInterestByInterestPk(input: {
   resolution: BrbyteListInterestResolution | null
   payload: Record<string, unknown> | null
   httpStatus: number | null
+  rows: Record<string, unknown>[]
 }> {
   const interestPk = input.interestPk.trim()
-  if (!interestPk) {
-    return { resolution: null, payload: null, httpStatus: null }
+  if (!/^[1-9]\d{0,17}$/.test(interestPk)) {
+    return { resolution: null, payload: null, httpStatus: null, rows: [] }
   }
 
-  const lookupForms: Record<string, string>[] = [
-    { "where[interest_pk]": interestPk },
-    { where: JSON.stringify({ interest_pk: interestPk }) },
-    { interest_pk: interestPk },
-  ]
-
-  for (const fields of lookupForms) {
-    const result = await brbyteAdminPostForm(
-      input.config,
-      input.cookie,
-      BRBYTE_API_PATHS.listClientInterest,
-      fields
-    )
-
-    if (!result.ok) continue
-
-    logCheckConversionResponseBody(result.status, result.json)
-
-    const payload =
-      result.json && typeof result.json === "object"
-        ? (result.json as Record<string, unknown>)
-        : { raw: result.json }
-
-    const resolution = extractListInterestResolution(result.json)
-    if (resolution.interestPk || resolution.clientPk || resolution.rawResult) {
-      return {
-        resolution,
-        payload,
-        httpStatus: result.status,
-      }
+  const result = await brbyteAdminPostForm(
+    input.config,
+    input.cookie,
+    BRBYTE_API_PATHS.listClientInterest,
+    {
+      where: JSON.stringify([{ field: "interest_pk", oper: 5, value: Number(interestPk) }]),
+      page: "1",
+      start: "0",
+      limit: "15",
+      sort: "interest_pk",
+      dir: "ASC",
     }
+  )
+  const payload =
+    result.json && typeof result.json === "object"
+      ? (result.json as Record<string, unknown>)
+      : null
+  return {
+    resolution: null,
+    payload,
+    httpStatus: result.status,
+    rows: result.ok ? collectResultRows(result.json) : [],
   }
-
-  return { resolution: null, payload: null, httpStatus: null }
 }

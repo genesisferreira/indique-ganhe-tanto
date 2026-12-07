@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto"
 import { INVOICE_EQUAL_OPER, parseOfficialCreditDate, parsePositiveIntegerPk } from "@/lib/brbyte/controllr-automation-rules"
 
+export function documentHashPrefix(value: unknown): string | null {
+  const digits = normalizeDocument(value)
+  if (!digits) return null
+  return createHash("sha256").update(digits).digest("hex").slice(0, 8)
+}
+
 export const OWNER_AUDIT_REFERRAL_ID = "ec9e4161-0e4e-473a-abac-daca35f0bf4a"
 export const OWNER_AUDIT_CONTRACT_NUMBER = "16443"
 
