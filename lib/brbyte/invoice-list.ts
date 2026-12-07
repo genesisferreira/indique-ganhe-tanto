@@ -729,3 +729,32 @@ export async function listOfficialContractInvoices(input: {
   })
   return { ok: true, first, invoiceCount: collected.length, httpStatus }
 }
+
+export async function readInvoiceListAuditPage(input: {
+  config: BrbyteCreateInterestConfig
+  cookie: string
+  where: unknown[]
+}): Promise<{
+  httpStatus: number | null
+  ok: boolean
+  success: boolean | null
+  total: number | null
+  rows: Record<string, unknown>[]
+}> {
+  const page = await postOfficialList({
+    config: input.config,
+    cookie: input.cookie,
+    path: BRBYTE_API_PATHS.invoiceList,
+    where: input.where,
+    start: 0,
+    sortField: "invoice_pk",
+  })
+  const success = page.ok ? true : null
+  return {
+    httpStatus: page.httpStatus,
+    ok: page.ok,
+    success,
+    total: page.total,
+    rows: page.rows,
+  }
+}
