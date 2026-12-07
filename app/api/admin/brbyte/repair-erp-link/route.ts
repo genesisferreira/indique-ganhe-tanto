@@ -41,7 +41,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, code: "invalid_payload" }, { status: 400 })
   }
   const execute = body.mode === "execute"
-  if (execute && body.confirmation !== CONFIRMATION) {
+  const reconcile = body.mode === "reconcile"
+  if ((execute || reconcile) && body.confirmation !== CONFIRMATION) {
     return NextResponse.json({ ok: false, code: "confirmation_required" }, { status: 400 })
   }
 
@@ -148,14 +149,66 @@ export async function POST(request: NextRequest) {
     holderPrefix &&
     otherPrefix
 
-  if (!execute) return NextResponse.json(proof)
+  if (!execute && !reconcile) return NextResponse.json(proof)
   if (!ready || !holderPrefix || !otherPrefix) {
     return NextResponse.json({ ...proof, ok: false, code: "proof_rejected" }, { status: 409 })
   }
+  if ((rewards.count ?? 0) > 1 || (wallet.count ?? 0) > 1) {
+    return NextResponse.json({ ...proof, ok: false, code: "duplicate_financial_link" }, { status: 409 })
+  }
   if ((rewards.count ?? 0) > 0 || (wallet.count ?? 0) > 0) {
-    if (String(proof.storedClientPk) !== "9350") {
+    if (String(proof.storedClientPk) !== "9350" || String(proof.storedContractPk) !== "9543") {
       return NextResponse.json({ ...proof, ok: false, code: "existing_financial_link" }, { status: 409 })
     }
+  }
+
+  if (reconcile) {
+    if (String(proof.storedClientPk) !== "9350" || String(proof.storedContractPk) !== "9543") {
+      return NextResponse.json({ ...proof, ok: false, code: "link_not_repaired" }, { status: 409 })
+    }
+  }
+
+  if (!execute) {
+    const creditKey = buildIndicatorFirstInvoiceCreditKey({
+      referralId: OWNER_AUDIT_REFERRAL_ID,
+      invoicePk: "361966",
+      ruleVersion: indicatorRuleVersion({
+        planId: typeof referral.data?.plan_id === "string" ? referral.data.plan_id : null,
+        rewardAmount:
+          typeof referral.data?.reward_amount === "number" || typeof referral.data?.reward_amount === "string"
+            ? referral.data.reward_amount
+            : null,
+      }),
+    })
+    const credit = await db.rpc("mark_first_invoice_paid_from_sync", {
+      p_referral_id: OWNER_AUDIT_REFERRAL_ID,
+      p_paid_at: "2026-10-28T09:26:09.000Z",
+      p_external_reference: creditKey,
+      p_amount: null,
+      p_payload: {
+        source: "erp_link_repair",
+        invoice_pk: "361966",
+        contract_pk: "9543",
+        rule_version: indicatorRuleVersion({
+          planId: typeof referral.data?.plan_id === "string" ? referral.data.plan_id : null,
+          rewardAmount:
+            typeof referral.data?.reward_amount === "number" || typeof referral.data?.reward_amount === "string"
+              ? referral.data.reward_amount
+              : null,
+        }),
+      },
+    })
+    const rewardsAfter = await db.from("rewards").select("id", { count: "exact", head: true }).eq("referral_id", OWNER_AUDIT_REFERRAL_ID)
+    const walletAfter = await db.from("wallet_transactions").select("id", { count: "exact", head: true }).eq("referral_id", OWNER_AUDIT_REFERRAL_ID)
+    return NextResponse.json({
+      ok: credit.error == null && (rewardsAfter.count ?? 0) <= 1 && (walletAfter.count ?? 0) <= 1,
+      linkApplied: false,
+      rewardCount: rewardsAfter.count ?? 0,
+      walletCount: walletAfter.count ?? 0,
+      creditCode: credit.data?.code ?? null,
+      rewardAmountSource: "program_plan_rule",
+      erpWrites: 0,
+    })
   }
 
   const userDb = createClientFromRequest(request) as unknown as {
@@ -178,47 +231,13 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: false, code: "repair_rejected", writes: 0 }, { status: 409 })
   }
 
-  const applied = (repair.data as { applied?: boolean }).applied === true
-  const creditKey = buildIndicatorFirstInvoiceCreditKey({
-    referralId: OWNER_AUDIT_REFERRAL_ID,
-    invoicePk: "361966",
-    ruleVersion: indicatorRuleVersion({
-      planId: typeof referral.data?.plan_id === "string" ? referral.data.plan_id : null,
-      rewardAmount:
-        typeof referral.data?.reward_amount === "number" || typeof referral.data?.reward_amount === "string"
-          ? referral.data.reward_amount
-          : null,
-    }),
-  })
-  const credit = await db.rpc("mark_first_invoice_paid_from_sync", {
-    p_referral_id: OWNER_AUDIT_REFERRAL_ID,
-    p_paid_at: "2026-10-28T09:26:09.000Z",
-    p_external_reference: creditKey,
-    p_amount: null,
-    p_payload: {
-      source: "erp_link_repair",
-      invoice_pk: "361966",
-      contract_pk: "9543",
-      rule_version: indicatorRuleVersion({
-        planId: typeof referral.data?.plan_id === "string" ? referral.data.plan_id : null,
-        rewardAmount:
-          typeof referral.data?.reward_amount === "number" || typeof referral.data?.reward_amount === "string"
-            ? referral.data.reward_amount
-            : null,
-      }),
-    },
-  })
-  const rewardsAfter = await db.from("rewards").select("id", { count: "exact", head: true }).eq("referral_id", OWNER_AUDIT_REFERRAL_ID)
-  const walletAfter = await db.from("wallet_transactions").select("id", { count: "exact", head: true }).eq("referral_id", OWNER_AUDIT_REFERRAL_ID)
-
   return NextResponse.json({
-    ok: credit.error == null,
-    linkApplied: applied,
+    ok: true,
+    linkApplied: (repair.data as { applied?: boolean }).applied === true,
     linkCode: (repair.data as { code?: string }).code ?? null,
-    rewardCount: rewardsAfter.count ?? 0,
-    walletCount: walletAfter.count ?? 0,
-    creditCode: credit.data && typeof credit.data === "object" ? (credit.data as { code?: string }).code ?? null : null,
-    rewardAmountSource: "program_plan_rule",
+    rewardCount: rewards.count ?? 0,
+    walletCount: wallet.count ?? 0,
+    creditCode: null,
     erpWrites: 0,
   })
 }

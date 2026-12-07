@@ -686,7 +686,7 @@ export async function checkBrbyteInterestConversionFromReferral(input: {
       processed: 1,
       errors_count: 1,
       duration_ms: Date.now() - started,
-      error_summary: { message, response: payload },
+      error_summary: { message },
       meta: syncRunAuditMeta({
         referralId,
         endpoint: BRBYTE_API_PATHS.listClientInterest,
@@ -784,7 +784,7 @@ export async function checkBrbyteInterestConversionFromReferral(input: {
       endpoint: BRBYTE_API_PATHS.listClientInterest,
       httpStatus: lookup.httpStatus,
       message: NOT_CONVERTED_MESSAGE,
-      payload: { response: payload, converted: false },
+      payload: { code: "not_converted", interest_pk: interestPk, converted: false },
       createdBy: input.actorUserId ?? null,
     })
     await finishSyncRun(syncRunId, {
