@@ -34,6 +34,7 @@ import { J6_ENDPOINT, postCommission } from "@/lib/commission-activation/client"
 import { isMethodActivatable, methodBlockReason } from "@/lib/commission-activation/evidence"
 import { formatDate, formatMoney } from "@/lib/employee-portal/format"
 import { ActivateDisabled, VersionPill, Warning, selectClass } from "@/components/compensation-config/ui"
+import { ruleActivateReason } from "@/lib/commission-operational/contract"
 
 type FormValues = {
   name: string
@@ -366,7 +367,7 @@ function RuleCard({ family, onVersion, onArchived }: { family: RuleFamily; onVer
             }}>Ativar</Button>
           </div>
         ) : (
-          <ActivateDisabled id={`rule-${cur.id}`} />
+          <ActivateDisabled id={`rule-${cur.id}`} reason={ruleActivateReason(cur.status)} />
         )}
       </div>
       {isDraft ? (

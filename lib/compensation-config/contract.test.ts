@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
 import {
-  DRAFT_BANNERS,
+  ACTIVATE_DISABLED_REASON,
   METHOD_TRIGGER,
   UI_SUGGESTION,
   fractionToPercentLabel,
@@ -150,6 +150,6 @@ describe("3.1F-J4 contrato: respostas", () => {
   })
   it("sugestões são constantes de UI e avisos fixos presentes", () => {
     assert.equal(UI_SUGGESTION.mealDaily, "22.00")
-    assert.deepEqual([...DRAFT_BANNERS], ["Configuração em rascunho", "Nenhuma regra financeira está ativa", "Nenhuma comissão será calculada nesta etapa"])
+    assert.equal(ACTIVATE_DISABLED_REASON, "Ativação disponível somente para regra aprovada")
   })
 })

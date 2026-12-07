@@ -40,6 +40,7 @@ import { ControlledDeletionButton } from "@/components/admin/controlled-deletion
 import { PeriodFilter } from "@/components/period/period-filter"
 import { currentMonthKey } from "@/lib/period/range"
 import { channelLabel } from "@/lib/channels/classification"
+import { originatorText } from "@/lib/opportunity-originator/contract"
 import { ChannelSummary } from "@/components/channels/channel-summary"
 import { buildInternalReturn, rememberListScroll, restoreListScroll } from "@/lib/period/return-to"
 import { CommercialSlaOverdueBadge } from "@/components/commercial/commercial-sla-overdue-badge"
@@ -205,7 +206,14 @@ export function AdminReferralList({ forcedChannel }: { forcedChannel?: "direct" 
     return () => window.clearTimeout(timer)
   }, [search, statusFilter, isDataProviderMock, router, searchParams, channel, listPath])
 
-  const getIndicadorNome = (indicacao: Indicacao) => indicacao.indicador?.nome ?? "Sem originador"
+  const getIndicadorNome = (indicacao: Indicacao) => originatorText({
+    originKind: indicacao.originKind,
+    acquisitionKind: indicacao.acquisitionKind,
+    source: indicacao.source,
+    originador: indicacao.originador,
+    originadorStatus: indicacao.originadorStatus,
+    indicadorNome: indicacao.indicador?.nome,
+  })
 
   const getComercialNome = (indicacao: Indicacao) => {
     if (!indicacao.comercialId) return "Não atribuído"

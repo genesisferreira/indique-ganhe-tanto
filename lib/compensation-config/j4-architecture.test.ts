@@ -146,7 +146,7 @@ describe("3.1F-J4 app", () => {
     const ui = read("components/compensation-config/ui.tsx")
     assert.match(ui, /disabled\s+aria-disabled="true"/)
     assert.match(ui, /ACTIVATE_DISABLED_REASON/)
-    assert.match(read("lib/compensation-config/contract.ts"), /ACTIVATE_DISABLED_REASON = "Aguardando validação da integração financeira"/)
+    assert.match(read("lib/compensation-config/contract.ts"), /ACTIVATE_DISABLED_REASON = "Ativação disponível somente para regra aprovada"/)
   })
   it("formulários começam vazios; sugestões só por clique explícito", () => {
     const rules = read("components/compensation-config/rules-configurator.tsx")
@@ -167,7 +167,7 @@ describe("3.1F-J4 app", () => {
     assert.match(read("components/compensation-config/employee-compensation-configurator.tsx"), /<input id=\{`cc-\$\{c\}-show`\} type="checkbox"/)
     for (const f of ["app/admin/remuneracao/regras/page.tsx", "app/admin/remuneracao/funcionarios/page.tsx"]) {
       const src = read(f)
-      assert.match(src, /<DraftBanners \/>/, f)
+      assert.match(src, /<CommissionStateBanners banners=\{commissionBanners\(state/, f)
       assert.ok(src.indexOf("await requireAdminRemuneracaoPage()") < src.indexOf("await load"), f)
       assert.match(src, /RemuneracaoShell/, f)
     }

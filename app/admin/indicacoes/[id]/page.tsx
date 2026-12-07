@@ -59,6 +59,8 @@ import {
 } from "@/lib/public-pre-registration/observation"
 import { formatPublicPreRegistrationBirthDate } from "@/lib/public-pre-registration/normalize"
 import { isPublicPreRegistrationReferral } from "@/lib/referral-reward-eligibility"
+import { isEmployeeOrigin, isPartnerOrigin, originatorFieldLabel } from "@/lib/opportunity-originator/contract"
+import { OpportunityOriginatorValue } from "@/components/opportunity/opportunity-originator-value"
 import { resolveListReturn } from "@/lib/period/return-to"
 
 const STATUS_OPTIONS: IndicacaoStatus[] = [
@@ -433,11 +435,22 @@ export default function AdminIndicacaoDetalhePage({
               </p>
             </div>
             <div>
-              <p className="text-muted-foreground">{isPublicPreReg ? "Originador" : "Indicador"}</p>
+              <p className="text-muted-foreground">
+                {isPublicPreReg ? "Originador" : originatorFieldLabel(indicacao)}
+              </p>
               <p>
-                {isPublicPreReg
-                  ? "Sem originador"
-                  : indicacao.indicador?.nome ?? "—"}
+                {isPublicPreReg ? (
+                  "Sem originador"
+                ) : isEmployeeOrigin(indicacao) || isPartnerOrigin(indicacao) ? (
+                  <OpportunityOriginatorValue
+                    referralId={indicacao.id}
+                    originKind={indicacao.originKind}
+                    acquisitionKind={indicacao.acquisitionKind}
+                    source={indicacao.source}
+                  />
+                ) : (
+                  indicacao.indicador?.nome ?? "—"
+                )}
               </p>
             </div>
             {isPublicPreReg ? (

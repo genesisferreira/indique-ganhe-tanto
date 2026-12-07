@@ -26,6 +26,7 @@ import {
   type AdminReadClient,
 } from "@/lib/services/supabase-data.service"
 import { referralPageQuery, pageWindow } from "@/lib/admin-lists/referral-page"
+import { loadOpportunityOriginators, originatorStateFor } from "@/lib/opportunity-originator/server"
 import type { Comercial } from "@/types"
 
 /** Status HTTP por classe de erro (o cliente reclassifica pelo status; corpo sem detalhes técnicos). */
@@ -91,6 +92,12 @@ export async function adminIndicacoesPageHttp(client: AdminReadClient, url: URL,
     const profiles = await client.from("profiles").select("id, full_name").in("id", profileIds)
     for (const profile of (profiles.data ?? []) as Array<{ id: string; full_name: string }>) names.set(profile.id, profile.full_name)
   }
+  // 3.1F-J20R: originador(a) de funcionário/parceiro vem das tabelas de atribuição (RPCs autorizadas),
+  // não de indicator_profile_id (nulo por desenho nessas origens).
+  const originators = await loadOpportunityOriginators(
+    client as unknown as Parameters<typeof loadOpportunityOriginators>[0],
+    rows.map((row) => ({ id: String(row.id), origin_kind: typeof row.origin_kind === "string" ? row.origin_kind : null }))
+  )
   const comerciais = await loadAdminComerciaisResultFromSupabase({ client, signal })
   const total = count ?? 0
   const window = pageWindow(total, query.page, query.pageSize)
@@ -117,6 +124,8 @@ export async function adminIndicacoesPageHttp(client: AdminReadClient, url: URL,
           source: row.source,
           originGroup: row.origin_group,
           acquisitionKind: row.acquisition_kind,
+          originKind: row.origin_kind,
+          ...originatorStateFor(originators, { id: String(row.id), origin_kind: typeof row.origin_kind === "string" ? row.origin_kind : null }),
           createdAt: row.created_at,
           indicadorId: row.indicator_profile_id,
           comercialId: row.commercial_profile_id,
