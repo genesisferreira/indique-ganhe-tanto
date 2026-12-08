@@ -22,12 +22,30 @@ set search_path = public
 as $$
 declare
   v_amount numeric(10,2);
+  v_group text;
+  v_kind text;
 begin
   if TG_OP <> 'INSERT' then
     return NEW;
   end if;
-  if NEW.reward_eligible is not true
-     or NEW.origin_kind not in ('indicator', 'assisted_indicator')
+
+  -- Canal definido pela função canônica. Não lê acquisition_kind gravado por outro trigger.
+  select c.origin_group, c.acquisition_kind
+    into v_group, v_kind
+  from public.referral_channel_classification(
+    NEW.origin_kind,
+    NEW.source,
+    NEW.erp_lead_source,
+    NEW.indicator_profile_id,
+    NEW.partner_referral_idempotency_key,
+    NEW.employee_opportunity_idempotency_key,
+    NEW.utm_campaign,
+    null
+  ) c;
+
+  if v_group is distinct from 'referral'
+     or v_kind is distinct from 'indicator'
+     or NEW.reward_eligible is not true
      or NEW.indicator_profile_id is null
      or NEW.plan_id is null
      or coalesce(NEW.source, '') in (
@@ -41,6 +59,8 @@ begin
        'Pré-cadastro Rede Neutra',
        'Comércio Parceiro'
      ) then
+    NEW.reward_amount := null;
+    NEW.reward_rule_version := null;
     return NEW;
   end if;
 
@@ -132,7 +152,8 @@ begin
   if not found then
     return jsonb_build_object('ok', false, 'code', 'referral_not_found');
   end if;
-  if v_ref.origin_kind is distinct from 'legacy'
+  if v_ref.origin_group is distinct from 'referral'
+     or v_ref.acquisition_kind is distinct from 'indicator'
      or v_ref.erp_lead_source is distinct from 'Indique e Ganhe'
      or v_ref.reward_eligible is distinct from true
      or v_ref.indicator_profile_id is null

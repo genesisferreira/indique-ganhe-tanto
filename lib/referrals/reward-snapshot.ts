@@ -25,6 +25,14 @@ export function snapshotProgramReward(input: {
   }
 }
 
+/** Canal comercial do snapshot. origin_kind não entra nesta decisão. */
+export function isIndicatorRewardChannel(input: {
+  originGroup?: string | null
+  acquisitionKind?: string | null
+}): boolean {
+  return input.originGroup === "referral" && input.acquisitionKind === "indicator"
+}
+
 export function decideRewardAmountBackfill(input: {
   currentAmount: number | null
   currentRuleVersion: string | null

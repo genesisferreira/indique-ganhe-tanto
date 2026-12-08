@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { describe, it } from "node:test"
-import { decideRewardAmountBackfill, snapshotProgramReward } from "./reward-snapshot"
+import { decideRewardAmountBackfill, isIndicatorRewardChannel, snapshotProgramReward } from "./reward-snapshot"
 
 const PLAN = "2256aa0b-02c5-4ce2-bb31-e0ed55864975"
 const RULE = `plan:${PLAN}`
@@ -22,6 +22,16 @@ describe("snapshot da regra no cadastro", () => {
     assert.equal(snapshotProgramReward({ eligible: true, planId: PLAN, planRewardAmount: -1 }), null)
     assert.equal(snapshotProgramReward({ eligible: false, planId: PLAN, planRewardAmount: 119.9 }), null)
     assert.equal(snapshotProgramReward({ eligible: true, planId: "  ", planRewardAmount: 100 }), null)
+  })
+})
+
+describe("canal da recompensa", () => {
+  it("aceita somente referral e indicator", () => {
+    assert.equal(isIndicatorRewardChannel({ originGroup: "referral", acquisitionKind: "indicator" }), true)
+    assert.equal(isIndicatorRewardChannel({ originGroup: "referral", acquisitionKind: "employee_external_sales" }), false)
+    assert.equal(isIndicatorRewardChannel({ originGroup: "direct", acquisitionKind: "direct_preregistration" }), false)
+    assert.equal(isIndicatorRewardChannel({ originGroup: "unclassified", acquisitionKind: "unclassified_legacy" }), false)
+    assert.equal(isIndicatorRewardChannel({ originGroup: "referral", acquisitionKind: "partner_merchant" }), false)
   })
 })
 
@@ -78,8 +88,14 @@ describe("SQL e rotina única", () => {
     assert.match(sql, /financial_count_changed/)
     assert.match(sql, /reward_amount is null/)
     assert.match(sql, /before insert/)
+    assert.match(sql, /referral_channel_classification/)
+    assert.match(sql, /v_group is distinct from 'referral'/)
+    assert.match(sql, /v_kind is distinct from 'indicator'/)
+    assert.match(sql, /origin_group is distinct from 'referral'/)
+    assert.match(sql, /acquisition_kind is distinct from 'indicator'/)
     assert.match(sql, /NEW\.reward_amount := v_amount/)
     assert.match(sql, /NEW\.reward_amount := null/)
+    assert.equal(/origin_kind not in|origin_kind is distinct from/i.test(sql), false)
     assert.match(sql, /referral_reward_amount_snapshots_one_applied_idx/)
     assert.equal(/insert into public\.rewards/i.test(sql), false)
     assert.equal(/insert into public\.wallet_transactions/i.test(sql), false)
