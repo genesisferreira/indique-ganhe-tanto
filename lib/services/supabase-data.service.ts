@@ -1,4 +1,5 @@
 import { isDataProviderMock } from "@/lib/auth/env-data-provider"
+import { snapshotProgramReward } from "@/lib/referrals/reward-snapshot"
 import {
   getCommercialSlaLevel,
   devLogCommercialSlaLevel,
@@ -2160,8 +2161,13 @@ export async function insertIndicadorReferral(
       return t !== "" ? t : null
     }
 
-    // Distribuição automática: trigger AFTER INSERT + RPC assign_referral_to_next_commercial
-    // reward_amount fica null até a 1ª fatura paga no Controllr (não usa plans.reward_amount).
+    // O snapshot da regra é o reward_amount do plano, não o preço da oferta nem a fatura.
+    const selectedPlan = planRows.find((row) => row.id === crmPlan.planId)
+    const rewardSnapshot = snapshotProgramReward({
+      eligible: true,
+      planId: crmPlan.planId,
+      planRewardAmount: selectedPlan?.reward_amount,
+    })
     const insertPayload = {
       indicator_profile_id: user.id,
       referred_name: input.referred_name.trim(),
@@ -2194,7 +2200,7 @@ export async function insertIndicadorReferral(
       public_offer_name: resolvedOffer.name,
       public_offer_price: resolvedOffer.price,
       reward_type: input.reward_type,
-      reward_amount: null,
+      reward_amount: rewardSnapshot?.rewardAmount ?? null,
       reward_eligible: true,
       // 3.1F-H1: origem explícita; o banco recusa funcionário como indicador.
       origin_kind: "indicator" as const,

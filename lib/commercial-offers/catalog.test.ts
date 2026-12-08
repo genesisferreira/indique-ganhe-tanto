@@ -25,6 +25,7 @@ import {
   resolveInvoiceRewardAmount,
 } from "@/lib/brbyte/invoice-amount"
 import { validateFirstInvoiceRewardGuards } from "@/lib/brbyte/first-invoice-reward-guards"
+import { snapshotProgramReward } from "@/lib/referrals/reward-snapshot"
 import {
   isNeutralNetworkPreRegistration,
   isReferralRewardEligible,
@@ -578,15 +579,14 @@ describe("interest_obs usa nome da oferta", () => {
 })
 
 describe("recompensa no cadastro", () => {
-  it("indicação não cria recompensa no cadastro (reward_amount null até 1ª fatura)", () => {
-    const insertSnapshot = {
-      reward_eligible: true,
-      reward_amount: null as number | null,
-      public_offer_price: 184.9,
-    }
-    assert.equal(insertSnapshot.reward_eligible, true)
-    assert.equal(insertSnapshot.reward_amount, null)
-    assert.notEqual(insertSnapshot.reward_amount, insertSnapshot.public_offer_price)
+  it("indicação elegível grava a regra do plano e não o preço da oferta", () => {
+    const snapshot = snapshotProgramReward({
+      eligible: true,
+      planId: "2256aa0b-02c5-4ce2-bb31-e0ed55864975",
+      planRewardAmount: 119.9,
+    })
+    assert.equal(snapshot?.rewardAmount, 119.9)
+    assert.notEqual(snapshot?.rewardAmount, 184.9)
   })
 
   it("pré-cadastro grava reward_eligible=false e não cria reward", () => {

@@ -1,6 +1,6 @@
 /**
  * Resolução técnica oferta → plan_id CRM (FK / Controllr plan_pk).
- * NÃO define o valor da recompensa — esse vem da primeira fatura paga.
+ * NÃO define o valor da recompensa. O snapshot usa plans.reward_amount no cadastro.
  */
 
 import {

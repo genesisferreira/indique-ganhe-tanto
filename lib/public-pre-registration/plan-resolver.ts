@@ -8,6 +8,7 @@ export type PlanCatalogRow = {
   name: string
   speed_label: string | null
   is_active: boolean
+  reward_amount?: number | string | null
 }
 
 export type PublicPlanSlotKey = "500" | "1000"

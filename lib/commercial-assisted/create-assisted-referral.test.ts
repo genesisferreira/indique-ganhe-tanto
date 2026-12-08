@@ -158,6 +158,35 @@ describe("buildAssistedReferralInsertRow ownership", () => {
     assert.notEqual(row.indicator_profile_id, row.commercial_profile_id)
     assert.equal(row.reward_amount, null)
   })
+
+  it("grava o snapshot da regra e ignora o preço da oferta", () => {
+    const row = buildAssistedReferralInsertRow({
+      validated,
+      actorProfileId: "comercial-1",
+      actorRole: "comercial",
+      offerName: "1000 Mega",
+      offerPrice: 184.9,
+      planId: "2256aa0b-02c5-4ce2-bb31-e0ed55864975",
+      planRewardAmount: "119.90",
+      nowIso: "2026-01-01T00:00:00.000Z",
+    })
+    assert.equal(row.reward_amount, 119.9)
+    assert.notEqual(row.reward_amount, row.public_offer_price)
+  })
+
+  it("sem regra válida permanece sem valor", () => {
+    const row = buildAssistedReferralInsertRow({
+      validated,
+      actorProfileId: "comercial-1",
+      actorRole: "comercial",
+      offerName: "1000 Mega",
+      offerPrice: 100,
+      planId: "2256aa0b-02c5-4ce2-bb31-e0ed55864975",
+      planRewardAmount: null,
+      nowIso: "2026-01-01T00:00:00.000Z",
+    })
+    assert.equal(row.reward_amount, null)
+  })
 })
 
 describe("createAssistedReferral service", () => {

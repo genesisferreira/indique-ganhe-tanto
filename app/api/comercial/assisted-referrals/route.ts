@@ -126,6 +126,7 @@ export async function POST(request: NextRequest) {
           name: string
           speed_label: string
           is_active: boolean
+          reward_amount: number | string | null
         }[]
       },
       resolvePlanEnv: () => {

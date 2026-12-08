@@ -18,6 +18,7 @@ import {
   normalizeReferralZipcode,
 } from "@/lib/referral-field-normalize"
 import { isReferralContractType } from "@/lib/referral-contract-type"
+import { snapshotProgramReward } from "@/lib/referrals/reward-snapshot"
 import type { IndicadoPersonType, ReferralContractType } from "@/types/referral"
 import {
   isUniqueViolationError,
@@ -104,7 +105,7 @@ export type AssistedReferralInsertRow = {
   source: typeof COMMERCIAL_ASSISTED_REFERRAL_SOURCE
   erp_lead_source: typeof COMMERCIAL_ASSISTED_ERP_LEAD_SOURCE
   reward_eligible: true
-  reward_amount: null
+  reward_amount: number | null
   reward_type: "pix" | "desconto_fatura"
   referred_name: string
   referred_company_trade_name: string | null
@@ -333,8 +334,14 @@ export function buildAssistedReferralInsertRow(input: {
   offerName: string
   offerPrice: number
   planId: string
+  planRewardAmount?: unknown
   nowIso: string
 }): AssistedReferralInsertRow {
+  const rewardSnapshot = snapshotProgramReward({
+    eligible: true,
+    planId: input.planId,
+    planRewardAmount: input.planRewardAmount,
+  })
   const isCommercial = input.actorRole === "comercial"
   return {
     indicator_profile_id: input.validated.indicatorProfileId,
@@ -343,7 +350,7 @@ export function buildAssistedReferralInsertRow(input: {
     source: COMMERCIAL_ASSISTED_REFERRAL_SOURCE,
     erp_lead_source: COMMERCIAL_ASSISTED_ERP_LEAD_SOURCE,
     reward_eligible: true,
-    reward_amount: null,
+    reward_amount: rewardSnapshot?.rewardAmount ?? null,
     reward_type: input.validated.rewardType,
     referred_name: input.validated.referredName,
     referred_company_trade_name: input.validated.tradeName,
@@ -598,6 +605,7 @@ export async function createAssistedReferral(
   }
 
   const nowIso = deps.nowIso ?? new Date().toISOString()
+  const selectedPlan = planRows.find((plan) => plan.id === crmPlan.planId)
   const row = buildAssistedReferralInsertRow({
     validated: validated.data,
     actorProfileId: auth.profileId,
@@ -605,6 +613,7 @@ export async function createAssistedReferral(
     offerName: resolvedOffer.base.name,
     offerPrice: resolvedOffer.base.price,
     planId: crmPlan.planId,
+    planRewardAmount: selectedPlan?.reward_amount,
     nowIso,
   })
 
