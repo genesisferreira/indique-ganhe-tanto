@@ -152,7 +152,8 @@ begin
   if not found then
     return jsonb_build_object('ok', false, 'code', 'referral_not_found');
   end if;
-  if v_ref.origin_group is distinct from 'referral'
+  if v_ref.origin_kind is distinct from 'legacy'
+     or v_ref.origin_group is distinct from 'referral'
      or v_ref.acquisition_kind is distinct from 'indicator'
      or v_ref.erp_lead_source is distinct from 'Indique e Ganhe'
      or v_ref.reward_eligible is distinct from true

@@ -299,7 +299,7 @@ const appliedDespiteOriginKind = await rolled(async () => {
   await client.query("alter table public.referrals enable trigger user")
   return asAdmin(REF, CONFIRM)
 })
-record("repair_uses_acquisition_kind_not_origin_kind", appliedDespiteOriginKind.ok === true && appliedDespiteOriginKind.applied === true && appliedDespiteOriginKind.code === "applied")
+record("repair_requires_legacy_origin_kind", appliedDespiteOriginKind.ok === false && appliedDespiteOriginKind.code === "scope_rejected")
 
 const rejectedChannel = await rolled(async () => {
   await client.query("alter table public.referrals disable trigger user")
